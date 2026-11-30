@@ -9,18 +9,16 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { ChatMessage, CitationDetail, RetrievalSource } from '../types/chat';
 import { ApprovalCard } from './ApprovalCard';
 import { FormattedText } from './FormattedText';
 
 interface ChatWorkspaceProps {
-  sessionId: string;
   messages: ChatMessage[];
   isStreaming: boolean;
   isReplaying: boolean;
   activeTurnId: string | null;
-  lastSeq: number;
   streamError: string | null;
   onSend: (text: string) => void;
   onDecideApproval: (turnId: string, approved: boolean) => void;
@@ -30,11 +28,53 @@ interface ChatWorkspaceProps {
   onInspectOrder: (orderId: string) => void;
 }
 
-const QUICK_PROMPTS = [
-  { label: '口语化语义检索', text: '蓝牙耳机戴着一边完全没动静听不见啦咋弄？' },
-  { label: '拆封退货政策', text: '耳机拆封后没有质量问题还能 7 天无理由退货吗？' },
-  { label: '查询订单详情', text: '帮我查一下订单 ORD20261101 的当前状态和运单号' },
-  { label: '触发 HITL 建单', text: '订单 ORD20261121 全新未拆封，请帮我创建一个退货工单，原因：不想要了' },
+interface QuickPromptItem {
+  label: string;
+  text: string;
+  icon: ReactNode;
+}
+
+const QUICK_PROMPTS: QuickPromptItem[] = [
+  {
+    label: '口语化语义检索',
+    text: '蓝牙耳机戴着一边完全没动静听不见啦咋弄？',
+    icon: (
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+      </svg>
+    ),
+  },
+  {
+    label: '拆封退货政策',
+    text: '耳机拆封后没有质量问题还能 7 天无理由退货吗？',
+    icon: (
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    label: '查询订单详情',
+    text: '帮我查一下订单 ORD20261101 的当前状态和运单号',
+    icon: (
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+        <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+      </svg>
+    ),
+  },
+  {
+    label: '触发 HITL 建单',
+    text: '订单 ORD20261121 全新未拆封，请帮我创建一个退货工单，原因：不想要了',
+    icon: (
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M8 10h8M8 14h5" />
+      </svg>
+    ),
+  },
 ];
 
 const SOURCE_BADGE_MAP: Record<RetrievalSource, { label: string; className: string }> = {
@@ -61,12 +101,10 @@ function renderCitationBadge(detail: CitationDetail) {
 }
 
 export function ChatWorkspace({
-  sessionId,
   messages,
   isStreaming,
   isReplaying,
   activeTurnId,
-  lastSeq,
   streamError,
   onSend,
   onDecideApproval,
@@ -143,18 +181,10 @@ export function ChatWorkspace({
         <div>
           <h2 className="workspace-title">智能售后对话工作台</h2>
           <p className="workspace-subtitle">
-            SSE 流式推理 · 证据账本护栏 · Hybrid RAG 溯源 · HITL 高风险建单确认
+            流式售后咨询、知识库溯源与高风险建单审批
           </p>
         </div>
         <div className="chat-meta-bar">
-          <span className="meta-pill" title="当前会话 ID（保留最近 6 轮上下文）">
-            Session: <code>{sessionId}</code>
-          </span>
-          {activeTurnId && (
-            <span className="meta-pill" title="当前轮次与已消费最大 seq">
-              Turn: <code>{activeTurnId.slice(0, 8)}</code> · seq={lastSeq}
-            </span>
-          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -186,32 +216,38 @@ export function ChatWorkspace({
         className={`chat-scroll-area ${messages.length === 0 ? 'chat-scroll-area--empty' : ''}`}
         ref={scrollAreaRef}
       >
-        {messages.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state__head">
-              <div className="empty-state__icon">AI</div>
-              <h3>欢迎使用 Smart CS Agent v3.0 控制台</h3>
+        <div className="chat-stage">
+          {messages.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state__head">
+                <div className="empty-state__icon">AI</div>
+                <h3>欢迎使用 Smart CS Agent 售后工作台</h3>
+              </div>
+              <p className="empty-state__desc">
+                选择下方常见售后场景快速发起测试，或直接在底部输入问题与订单号。
+              </p>
+              <div className="quick-prompts">
+                {QUICK_PROMPTS.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className="quick-prompt-card"
+                    onClick={() => onSend(item.text)}
+                    disabled={isStreaming}
+                  >
+                    <div className="quick-prompt-card__head">
+                      <span className="quick-prompt-card__icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <span className="quick-prompt-card__title">{item.label}</span>
+                    </div>
+                    <span className="quick-prompt-card__text">{item.text}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <p>
-              点击下方快捷场景，体验 SSE 实时流式输出、Hybrid RAG（BM25 / 向量 / RRF）溯源标签与 HITL 建单确认。
-            </p>
-            <div className="quick-prompts">
-              {QUICK_PROMPTS.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className="quick-prompt-card"
-                  onClick={() => onSend(item.text)}
-                  disabled={isStreaming}
-                >
-                  <span className="quick-prompt-card__label">{item.label}</span>
-                  <span className="quick-prompt-card__text">{item.text}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="message-list">
+          ) : (
+            <div className="message-list">
             {messages.map((msg) => {
               if (msg.role === 'user') {
                 return (
@@ -359,30 +395,33 @@ export function ChatWorkspace({
             })}
             <div ref={endRef} className="chat-bottom-spacer" />
           </div>
-        )}
+          )}
+        </div>
       </div>
 
       <form className="chat-composer" onSubmit={handleSubmit}>
-        <textarea
-          ref={textareaRef}
-          className="chat-composer__input"
-          rows={1}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="输入售后咨询、订单号或建单诉求（Enter 发送，Shift+Enter 换行）..."
-          disabled={isStreaming}
-        />
-        <div className="chat-composer__actions">
-          {isStreaming ? (
-            <button type="button" className="btn btn-danger-outline" onClick={onAbortStream}>
-              断开流（测试补发）
-            </button>
-          ) : (
-            <button type="submit" className="btn btn-primary" disabled={!input.trim()}>
-              发送消息
-            </button>
-          )}
+        <div className="chat-composer__inner">
+          <textarea
+            ref={textareaRef}
+            className="chat-composer__input"
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="输入售后咨询、订单号或建单诉求（Enter 发送，Shift+Enter 换行）..."
+            disabled={isStreaming}
+          />
+          <div className="chat-composer__actions">
+            {isStreaming ? (
+              <button type="button" className="btn btn-danger-outline" onClick={onAbortStream}>
+                断开流（测试补发）
+              </button>
+            ) : (
+              <button type="submit" className="btn btn-primary" disabled={!input.trim()}>
+                发送消息
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </section>

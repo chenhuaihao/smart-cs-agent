@@ -156,12 +156,10 @@ export default function App() {
         <div className="console-main">
           {activeWorkspace === 'chat' ? (
             <ChatWorkspace
-              sessionId={chat.sessionId}
               messages={chat.messages}
               isStreaming={chat.isStreaming}
               isReplaying={chat.isReplaying}
               activeTurnId={chat.activeTurnId}
-              lastSeq={chat.lastSeq}
               streamError={chat.streamError}
               onSend={(text) => void chat.sendMessage(text)}
               onDecideApproval={(tid, ok) => void chat.decideApproval(tid, ok)}
@@ -183,6 +181,9 @@ export default function App() {
 
         {drawerOpen && (
           <InspectorDrawer
+            sessionId={chat.sessionId}
+            activeTurnId={chat.activeTurnId}
+            lastSeq={chat.lastSeq}
             selectedOrderId={selectedOrderId}
             refreshSignal={ticketRefreshSignal}
             onClose={() => setDrawerOpen(false)}

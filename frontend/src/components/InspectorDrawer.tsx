@@ -7,13 +7,17 @@
  *      直观展示每条命中的 retrieval_source（bm25 / vector / hybrid）与 score。
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { getOrderById, listOrders, searchKnowledge } from '../api/client';
 import type { KnowledgeSearchResponse, Order } from '../types/chat';
 import { FormattedText } from './FormattedText';
 
 interface InspectorDrawerProps {
+  /** 当前对话会话 ID，从顶栏收纳至联调面板展示 */
+  sessionId?: string;
+  activeTurnId?: string | null;
+  lastSeq?: number;
   /** 从对话流或工单看板点击订单号时传入，自动触发订单精准查询 */
   selectedOrderId: string;
   refreshSignal?: number;
@@ -23,11 +27,46 @@ interface InspectorDrawerProps {
 type InspectorTab = 'knowledge' | 'orders';
 
 export function InspectorDrawer({
+  sessionId,
+  activeTurnId,
+  lastSeq = 0,
   selectedOrderId,
   refreshSignal = 0,
   onClose,
 }: InspectorDrawerProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('knowledge');
+  const [copiedSession, setCopiedSession] = useState<boolean>(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopySessionId = async () => {
+    if (!sessionId) return;
+    try {
+      // 仅在支持 Clipboard API 的上下文写入，防止 HTTP 非安全环境抛错阻断面板
+      if (!navigator.clipboard?.writeText) {
+        console.warn('当前环境不支持 Clipboard API，无法复制 Session ID');
+        return;
+      }
+      await navigator.clipboard.writeText(sessionId);
+      setCopiedSession(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedSession(false);
+        copyTimerRef.current = null;
+      }, 1500);
+    } catch (err) {
+      console.warn('复制 Session ID 失败:', err);
+    }
+  };
 
   // --- 订单联调状态 ---
   const [orderQuery, setOrderQuery] = useState<string>('');
@@ -138,6 +177,29 @@ export function InspectorDrawer({
           </button>
         )}
       </div>
+
+      {sessionId && (
+        <div className="inspector-session-bar">
+          <div className="inspector-session-bar__row">
+            <span className="inspector-session-bar__label">Session ID</span>
+            <code className="inspector-session-bar__value" title={sessionId}>
+              {sessionId}
+            </code>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs inspector-session-bar__copy"
+              onClick={() => void handleCopySessionId()}
+            >
+              {copiedSession ? '已复制' : '复制'}
+            </button>
+          </div>
+          {activeTurnId && (
+            <div className="inspector-session-bar__turn" title={`Turn ID: ${activeTurnId}`}>
+              Turn: <code>{activeTurnId.slice(0, 8)}</code> · seq={lastSeq}
+            </div>
+          )}
+        </div>
+      )}
 
       {activeTab === 'knowledge' ? (
         <div className="inspector-body">
