@@ -674,6 +674,7 @@ input[type='range'] {
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-tag--info {
@@ -814,17 +815,69 @@ input[type='range'] {
   font-style: italic;
 }
 
-/* ---------- 工具调用步骤 ---------- */
+/* ---------- 工具调用步骤（默认折叠摘要 + 展开白盒明细） ---------- */
 
-.tool-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.tool-steps-panel {
   margin-bottom: 10px;
-  padding: 8px 10px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.tool-steps-summary {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tool-steps-summary:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+
+.tool-steps-summary__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tool-steps-summary__left > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-steps-summary__chevron {
+  flex-shrink: 0;
+  color: var(--text-soft);
+  transition: transform 0.18s ease;
+}
+
+.tool-steps-panel--open .tool-steps-summary__chevron {
+  transform: rotate(180deg);
+}
+
+.tool-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 .tool-step {

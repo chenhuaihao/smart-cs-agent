@@ -27,16 +27,16 @@ export function ApprovalCard({ approval, disabled, onDecide }: ApprovalCardProps
   const isActionable = state === 'pending' && !disabled;
 
   return (
-    <div className={`approval-card approval-card--${state}`} role="region" aria-label="高风险操作人工确认">
+    <div className={`approval-card approval-card--${state}`} role="region" aria-label="建单人工确认">
       <div className="approval-card__header">
         <div className="approval-card__title-wrap">
-          <span className="approval-card__badge">HITL 高风险写入拦截</span>
+          <span className="approval-card__badge">建单人工确认</span>
           <code className="approval-card__tool">{data.tool}</code>
         </div>
         <span className={`approval-card__status approval-card__status--${state}`}>
-          {state === 'pending' && '待人工确认'}
-          {state === 'submitting' && '提交决策中...'}
-          {state === 'approved' && '已授权落库'}
+          {state === 'pending' && '待确认'}
+          {state === 'submitting' && '正在提交...'}
+          {state === 'approved' && '已确认创建'}
           {state === 'rejected' && '已取消建单'}
         </span>
       </div>
@@ -79,8 +79,8 @@ export function ApprovalCard({ approval, disabled, onDecide }: ApprovalCardProps
         ) : (
           <span className="approval-card__resolved-note">
             {state === 'approved'
-              ? '已向后端发送 approved=true，工单落库流程已续传完成。'
-              : '已向后端发送 approved=false，本次未写入数据库。'}
+              ? '已确认提交，售后工单已创建。'
+              : '已取消本次操作，未创建售后工单。'}
           </span>
         )}
       </div>

@@ -80,7 +80,7 @@ export default function App() {
           <div className="topbar__logo">CS</div>
           <div>
             <div className="topbar__name">
-              Smart CS Agent <span className="topbar__ver">v3.0</span>
+              Smart CS Agent <span className="topbar__ver">v2.0</span>
             </div>
             <div className="topbar__desc">企业智能售后与工单分流控制台</div>
           </div>
@@ -125,10 +125,10 @@ export default function App() {
           >
             <span className="health-pill__dot" />
             {backendOnline === true
-              ? 'API 在线'
+              ? '服务在线'
               : backendOnline === false
-                ? 'API 未连接'
-                : '检测服务中'}
+                ? '服务未连接'
+                : '检测中'}
           </span>
           <a
             className="btn btn-ghost btn-sm github-link"

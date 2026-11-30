@@ -225,7 +225,7 @@ export function InspectorDrawer({
               <div>
                 <div className="gate-toggle-row__title">Pre-RRF 相关性门控（推荐开启）</div>
                 <div className="gate-toggle-row__desc">
-                  融合前过滤弱相关 BM25/向量候选，并在双路命中时裁剪低分单路尾部
+                  融合前过滤低相关候选，双路命中时自动裁剪弱相关尾部
                 </div>
               </div>
             </label>
@@ -280,7 +280,7 @@ export function InspectorDrawer({
             </div>
 
             <div className="param-hint">
-              Hybrid 模式下按 RRF 分数过滤（双路约 0.031~0.033，单路约 0.016）；纯 BM25 降级模式自动沿用 BM25 ≥ 3.0 门控。
+              混合检索按 RRF 阈值过滤（双路约 0.031–0.033，单路约 0.016）；降级纯 BM25 时沿用分数 ≥ 3.0。
             </div>
 
             <button type="submit" className="btn btn-primary btn-full" disabled={kbLoading || !kbQuery.trim()}>
@@ -296,7 +296,7 @@ export function InspectorDrawer({
                 命中 <strong>{kbResult.total_hits}</strong> 条（top_k={kbResult.top_k}，门控={enablePreRrfGate ? '开启' : '关闭'}，RRF ≥ {rrfMinScore.toFixed(3)}）
               </div>
               {kbResult.results.length === 0 ? (
-                <div className="empty-inline">当前门控/阈值下未命中知识库条款，可尝试调低 RRF 阈值。</div>
+                <div className="empty-inline">当前阈值下暂无命中结果，可尝试调低 RRF 阈值。</div>
               ) : (
                 kbResult.results.map((hit, idx) => (
                   <article key={`${hit.source}-${hit.section}-${idx}`} className="kb-hit-card">

@@ -135,7 +135,7 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
-            ? { ...m, stageLabel: `连接中断，正在从 seq=${meta.lastSeq} 补发事件...` }
+            ? { ...m, stageLabel: '连接中断，正在恢复进度...' }
             : m,
         ),
       );
@@ -159,7 +159,7 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
               meta.terminal = true;
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === messageId ? { ...m, status: 'completed', stageLabel: '补发完成' } : m,
+                  m.id === messageId ? { ...m, status: 'completed', stageLabel: '同步完成' } : m,
                 ),
               );
             }
@@ -170,10 +170,10 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
           await sleep(Math.min(400 + attempt * 150, 1200));
         }
 
-        setStreamError(`turn ${turnId} 补发超时，可点击“补发同步”手动重试。`);
+        setStreamError('同步超时，请点击「恢复同步」重试。');
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        setStreamError(`断线补发失败：${msg}`);
+        setStreamError(`恢复同步失败：${msg}`);
       } finally {
         setIsReplaying(false);
       }
@@ -208,7 +208,7 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
         createdAt,
         status: 'running',
         stageCode: 'connecting',
-        stageLabel: '正在连接智能客服流...',
+        stageLabel: '正在连接...',
         lastSeq: 0,
         tools: [],
         citations: [],
@@ -257,10 +257,10 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
         }
       } catch (err) {
         if (controller.signal.aborted) {
-          // 主动中止时若已有 turnId，保留状态允许用户手动补发
+          // 主动中止时若已有 turnId，保留状态允许用户手动同步
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === assistantMsgId ? { ...m, stageLabel: '已断开实时流（可点击补发同步）' } : m,
+              m.id === assistantMsgId ? { ...m, stageLabel: '已暂停输出（可点击恢复同步）' } : m,
             ),
           );
           return;
@@ -275,7 +275,7 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
               ? err.detail
               : err instanceof Error
                 ? err.message
-                : '网络连接失败，请确认后端 127.0.0.1:8000 已启动';
+                : '网络连接失败，请检查后端服务是否正常运行';
           setStreamError(detail);
           setMessages((prev) =>
             prev.map((m) =>
@@ -318,7 +318,7 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
             ? {
                 ...m,
                 status: 'running',
-                stageLabel: approved ? '已授权建单，正在执行落库...' : '已拒绝建单，正在通知 Agent...',
+                stageLabel: approved ? '已确认，正在创建工单...' : '已取消建单，正在生成回复...',
                 approval: m.approval ? { ...m.approval, state: 'submitting', error: undefined } : undefined,
               }
             : m,

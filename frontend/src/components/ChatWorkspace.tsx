@@ -66,7 +66,7 @@ const QUICK_PROMPTS: QuickPromptItem[] = [
     ),
   },
   {
-    label: '触发 HITL 建单',
+    label: '售后建单人工确认',
     text: '订单 ORD20261121 全新未拆封，请帮我创建一个退货工单，原因：不想要了',
     icon: (
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -76,6 +76,17 @@ const QUICK_PROMPTS: QuickPromptItem[] = [
     ),
   },
 ];
+
+const TOOL_LABELS: Record<string, string> = {
+  query_order: '查询订单',
+  search_knowledge_base: '检索知识库',
+  create_after_sales_ticket: '创建工单',
+  query_tickets: '查询工单',
+};
+
+function getToolChineseName(name: string): string {
+  return TOOL_LABELS[name] ?? name;
+}
 
 const SOURCE_BADGE_MAP: Record<RetrievalSource, { label: string; className: string }> = {
   hybrid: { label: '双路融合 hybrid', className: 'badge badge--hybrid' },
@@ -114,9 +125,15 @@ export function ChatWorkspace({
   onInspectOrder,
 }: ChatWorkspaceProps) {
   const [input, setInput] = useState('');
+  // 按消息维度记录工具明细展开状态，默认全部折叠保持视野整洁
+  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const toggleTools = (msgId: string) => {
+    setExpandedTools((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
+  };
 
   const lastMessage = messages[messages.length - 1];
   const scrollTriggerKey = lastMessage
@@ -181,7 +198,7 @@ export function ChatWorkspace({
         <div>
           <h2 className="workspace-title">智能售后对话工作台</h2>
           <p className="workspace-subtitle">
-            流式售后咨询、知识库溯源与高风险建单审批
+            流式推理 · 混合检索溯源 · 建单人工确认
           </p>
         </div>
         <div className="chat-meta-bar">
@@ -206,7 +223,7 @@ export function ChatWorkspace({
               onClick={() => onSyncTurn(activeTurnId)}
               disabled={isReplaying}
             >
-              {isReplaying ? '补发中...' : '断线补发同步'}
+              {isReplaying ? '同步中...' : '恢复同步'}
             </button>
           )}
         </div>
@@ -290,14 +307,9 @@ export function ChatWorkspace({
                         )}
                       </div>
                       <div className="message-bubble__stats">
-                        {msg.turnId && (
-                          <span className="stat-tag" title={`turn_id=${msg.turnId}`}>
-                            seq={msg.lastSeq ?? 0}
-                          </span>
-                        )}
                         {(msg.replayedCount ?? 0) > 0 && (
                           <span className="stat-tag stat-tag--info">
-                            已补发 {msg.replayedCount} 条
+                            已恢复 {msg.replayedCount} 条
                           </span>
                         )}
                         {typeof msg.ttftMs === 'number' && (
@@ -313,39 +325,87 @@ export function ChatWorkspace({
                             onClick={() => onSyncTurn(msg.turnId!)}
                             disabled={isReplaying}
                           >
-                            补发同步
+                            恢复同步
                           </button>
                         )}
                       </div>
                     </div>
 
-                    {/* 工具执行步骤列表 */}
-                    {msg.tools.length > 0 && (
-                      <div className="tool-steps">
-                        {msg.tools.map((tool, idx) => (
-                          <div key={`${tool.call_id}-${idx}`} className="tool-step">
-                            <span
-                              className={`tool-step__dot tool-step__dot--${tool.status}`}
-                              title={tool.status}
-                            />
-                            <code className="tool-step__name">{tool.name}</code>
-                            <span className="tool-step__status">
-                              {tool.status === 'success'
-                                ? '成功'
-                                : tool.status === 'cancelled'
-                                  ? '已取消'
-                                  : '失败'}
+                    {/* 工具执行步骤（默认折叠为单行中文摘要，点击展开白盒入参详情） */}
+                    {msg.tools.length > 0 && (() => {
+                      const isExpanded = Boolean(expandedTools[msg.id]);
+                      const totalDurationMs = msg.tools.reduce(
+                        (sum, t) => sum + (t.duration_ms || 0),
+                        0,
+                      );
+                      const stepNames = msg.tools
+                        .map((t) => getToolChineseName(t.name))
+                        .join(' · ');
+                      const summaryDot = msg.tools.some((t) => t.status === 'error')
+                        ? 'error'
+                        : msg.tools.some((t) => t.status === 'cancelled')
+                          ? 'cancelled'
+                          : 'success';
+
+                      return (
+                        <div className={`tool-steps-panel ${isExpanded ? 'tool-steps-panel--open' : ''}`}>
+                          <button
+                            type="button"
+                            className="tool-steps-summary"
+                            aria-expanded={isExpanded}
+                            onClick={() => toggleTools(msg.id)}
+                          >
+                            <span className="tool-steps-summary__left">
+                              <span className={`tool-step__dot tool-step__dot--${summaryDot}`} />
+                              <span>
+                                已完成 {msg.tools.length} 步操作（{stepNames}）· {totalDurationMs}ms
+                              </span>
                             </span>
-                            <span className="tool-step__duration">{tool.duration_ms}ms</span>
-                            <span className="tool-step__args">
-                              {typeof tool.arguments === 'string'
-                                ? tool.arguments
-                                : JSON.stringify(tool.arguments)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                            <svg
+                              className="tool-steps-summary__chevron"
+                              viewBox="0 0 16 16"
+                              width="14"
+                              height="14"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="m4 6 4 4 4-4" />
+                            </svg>
+                          </button>
+
+                          {isExpanded && (
+                            <div className="tool-steps-list">
+                              {msg.tools.map((tool, idx) => (
+                                <div key={`${tool.call_id}-${idx}`} className="tool-step">
+                                  <span
+                                    className={`tool-step__dot tool-step__dot--${tool.status}`}
+                                    title={tool.status}
+                                  />
+                                  <code className="tool-step__name">{tool.name}</code>
+                                  <span className="tool-step__status">
+                                    {tool.status === 'success'
+                                      ? '成功'
+                                      : tool.status === 'cancelled'
+                                        ? '已取消'
+                                        : '失败'}
+                                  </span>
+                                  <span className="tool-step__duration">{tool.duration_ms}ms</span>
+                                  <span className="tool-step__args">
+                                    {typeof tool.arguments === 'string'
+                                      ? tool.arguments
+                                      : JSON.stringify(tool.arguments)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* 正文流式内容 */}
                     {msg.content ? (
@@ -373,10 +433,10 @@ export function ChatWorkspace({
                       </div>
                     )}
 
-                    {/* 证据账本中的核验订单快捷跳转 */}
+                    {/* 核验订单快捷跳转 */}
                     {orderKeys.length > 0 && (
                       <div className="ledger-orders">
-                        <span className="ledger-orders__label">已核验订单证据：</span>
+                        <span className="ledger-orders__label">已核验订单：</span>
                         {orderKeys.map((oid) => (
                           <button
                             key={oid}
@@ -414,7 +474,7 @@ export function ChatWorkspace({
           <div className="chat-composer__actions">
             {isStreaming ? (
               <button type="button" className="btn btn-danger-outline" onClick={onAbortStream}>
-                断开流（测试补发）
+                停止生成
               </button>
             ) : (
               <button type="submit" className="btn btn-primary" disabled={!input.trim()}>

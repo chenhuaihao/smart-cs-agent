@@ -98,26 +98,37 @@ export function feedSseChunk(
   return { events, remainder: buffer };
 }
 
+const TOOL_DISPLAY_NAMES: Record<string, string> = {
+  query_order: '查询订单',
+  search_knowledge_base: '检索知识库',
+  create_after_sales_ticket: '创建工单',
+  query_tickets: '查询工单',
+};
+
 export function formatStageLabel(data: StageEventData): string {
   switch (data.stage) {
     case 'received':
-      return '已接收请求，准备进入推理...';
+      return '正在理解问题...';
     case 'thinking':
-      return `Agent 思考中（第 ${data.step ?? 1} 步）`;
-    case 'tool_running':
-      return `正在调用工具：${(data.tools ?? []).join('、') || '业务工具'}`;
-    case 'evidence_updated':
-      return `证据账本已更新（${data.tool ?? '工具结果'}）`;
+      return `正在思考（第 ${data.step ?? 1} 步）`;
+    case 'tool_running': {
+      const names = (data.tools ?? []).map((t) => TOOL_DISPLAY_NAMES[t] ?? t);
+      return `正在执行：${names.join('、') || '业务操作'}`;
+    }
+    case 'evidence_updated': {
+      const name = data.tool ? (TOOL_DISPLAY_NAMES[data.tool] ?? data.tool) : '业务操作';
+      return `已核验工具结果（${name}）`;
+    }
     case 'verifying':
-      return data.passed ? '规则护栏校验通过' : '规则校验拦截，触发安全重写...';
+      return data.passed ? '合规检查通过' : '正在修正回复内容...';
     case 'fallback':
-      return `触发安全降级：${data.reason ?? '已转入安全兜底'}`;
+      return `已切换安全回复：${data.reason ?? '请核实相关信息'}`;
     case 'approval_expired':
       return `审批已超时取消：${data.reason ?? '未创建任何工单'}`;
     case 'input_guard_blocked':
       return '输入安全护栏已拦截高风险指令';
     default:
-      return `处理阶段：${data.stage}`;
+      return `处理中：${data.stage}`;
   }
 }
 
@@ -222,7 +233,7 @@ export function reduceChatEvent(
       const data = event.data as unknown as ApprovalRequiredEventData;
       next.status = 'waiting_approval';
       next.stageCode = 'waiting_approval';
-      next.stageLabel = '等待人工授权确认建单';
+      next.stageLabel = '等待确认建单';
       next.content = '';
       next.approval = { data, state: 'pending' };
       return next;

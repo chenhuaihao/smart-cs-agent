@@ -172,7 +172,7 @@ export function TicketBoard({ refreshSignal, onInspectOrder, onDemoReset }: Tick
       {confirmingReset && (
         <div className="reset-confirm-bar">
           <div className="reset-confirm-bar__text">
-            确认清空当前所有测试数据并重建 <strong>24 条标准订单 + 3 条演示工单</strong>？
+            确认重置演示数据并恢复默认示例订单与工单？
           </div>
           <div className="reset-confirm-bar__controls">
             {needAdminToken && (
@@ -181,7 +181,7 @@ export function TicketBoard({ refreshSignal, onInspectOrder, onDemoReset }: Tick
                 className="text-input reset-confirm-bar__input"
                 value={adminToken}
                 onChange={(e) => setAdminToken(e.target.value)}
-                placeholder="输入管理员口令 (DEMO_ADMIN_TOKEN)"
+                placeholder="请输入管理员口令"
               />
             )}
             <button
